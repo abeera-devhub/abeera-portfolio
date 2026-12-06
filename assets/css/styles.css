@@ -795,6 +795,12 @@ a.contact-row:hover .contact-go {
 .form-popup-btn:active { transform: scale(0.98); }
 .form-popup[data-type="error"] .form-popup-btn { background: #111815; }
 .form-popup[data-type="error"] .form-popup-btn:hover { background: #BE185D; }
+/* "Copy message" button, shown under "Try again" only when sending failed */
+.form-popup .form-popup-copy[hidden] { display: none; }
+.form-popup .form-popup-copy,
+.form-popup[data-type="error"] .form-popup-copy { margin-top: 0.625rem; background: transparent; color: #111815; box-shadow: inset 0 0 0 1.5px #111815; }
+.form-popup .form-popup-copy:hover,
+.form-popup[data-type="error"] .form-popup-copy:hover { background: transparent; color: #BE185D; box-shadow: inset 0 0 0 1.5px #BE185D; }
 
 /* ---------- Reduced motion: switch off movement ---------- */
 @media (prefers-reduced-motion: reduce) {

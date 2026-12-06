@@ -1,0 +1,6 @@
+{
+  "name": "abeera-portfolio",
+  "private": true,
+  "type": "module",
+  "description": "Static portfolio + small Vercel functions in /api. No build step and no dependencies."
+}

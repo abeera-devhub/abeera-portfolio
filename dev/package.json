@@ -1,0 +1,16 @@
+{
+  "name": "abeera-portfolio-dev-tools",
+  "private": true,
+  "type": "module",
+  "description": "Local-only tools: dev server, offline Supabase stand-in and tests. Not deployed.",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "start": "node server.js --mock",
+    "start:real": "node server.js",
+    "totp": "node lib/totp-cli.js"
+  }
+}

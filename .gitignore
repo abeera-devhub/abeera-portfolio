@@ -18,12 +18,14 @@ $RECYCLE.BIN/
 *.tmp
 *.bak
 
-# Node (only if tooling is added later)
+# Node (local dev tools in dev/)
 node_modules/
+dev/mock-seed.json
 
 # Environment / secrets
 .env
 .env.*
+!.env.example
 
 # Local deploy tool folders
 .vercel/

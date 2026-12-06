@@ -7,11 +7,15 @@ const SITE = {
   linkedinUrl: 'https://www.linkedin.com/in/abeera-mustafa-87b50b41a', // LinkedIn links are hidden if this is empty
 
   // Contact form: get a free access key at https://web3forms.com (enter your email, the key is emailed to you).
-  // While this is empty the form checks the fields, then asks visitors to email you instead. It never fakes a success.
+  // Each message is sent two ways at once: emailed through Web3Forms and saved in the admin dashboard (/admin/).
+  // While this key is empty, messages are only saved in the dashboard. The form never fakes a success.
   web3formsAccessKey: '31a9037f-5469-4886-8daa-23aa25147afc',
 };
 
 const FORM_ENDPOINT = 'https://api.web3forms.com/submit';
+const SAVE_ENDPOINT = '/api/contact';                    // saves the message in the dashboard database
+const EMAIL_STATUS_ENDPOINT = '/api/contact-email-status'; // tells the dashboard whether Web3Forms accepted the email
+const REQUEST_TIMEOUT_MS = 15000;
 
 document.addEventListener('DOMContentLoaded', () => {
   applySiteLinks();
@@ -162,7 +166,6 @@ function setupContactForm() {
   const popup = document.getElementById('form-popup');
   const submitButton = form.querySelector('button[type="submit"]');
   const submitLabel = form.querySelector('[data-submit-label]');
-  const isConnected = Boolean(SITE.web3formsAccessKey);
 
   const fields = {
     name: form.elements.name,
@@ -210,6 +213,7 @@ function setupContactForm() {
   const popupTitle = document.getElementById('form-popup-title');
   const popupText = document.getElementById('form-popup-text');
   const popupButton = popup?.querySelector('[data-popup-close]');
+  const copyButton = popup?.querySelector('[data-popup-copy]');
   const canUsePopup = popup && typeof popup.showModal === 'function';
 
   if (canUsePopup) {
@@ -220,9 +224,42 @@ function setupContactForm() {
     });
     // Escape closes the dialog natively; this runs for every way of closing
     popup.addEventListener('close', () => submitButton.focus({ preventScroll: true }));
+
+    // "Copy message" (only shown when sending failed): copies the message so it can be pasted into an email
+    copyButton?.addEventListener('click', async () => {
+      const copied = await copyText(`Subject: ${fields.subject.value.trim()}\n\n${fields.message.value.trim()}`);
+      copyButton.textContent = copied ? 'Copied!' : 'Couldn’t copy';
+      copyButton.focus();
+    });
   }
 
-  function showPopup(type, title, text, { linkEmail = false, buttonText = 'Close' } = {}) {
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Older or stricter browsers: copy through a hidden text box inside the popup
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      popup.append(area);
+      area.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch { copied = false; }
+      area.remove();
+      return copied;
+    }
+  }
+
+  // mailto link with the visitor's subject and message already filled in
+  function emailLink() {
+    const subject = encodeURIComponent(fields.subject.value.trim());
+    const body = encodeURIComponent(fields.message.value.trim().slice(0, 1500));
+    return `mailto:${SITE.email}?subject=${subject}&body=${body}`;
+  }
+
+  function showPopup(type, title, text, { linkEmail = false, offerCopy = false, buttonText = 'Close' } = {}) {
     if (!canUsePopup) {
       // Very old browsers without <dialog>: a plain alert still tells the visitor what happened
       window.alert(`${title}\n\n${text}${linkEmail ? ` ${SITE.email}` : ''}`);
@@ -233,13 +270,85 @@ function setupContactForm() {
     popupText.textContent = text;
     if (linkEmail) {
       const link = document.createElement('a');
-      link.href = `mailto:${SITE.email}`;
+      link.href = emailLink();
       link.textContent = SITE.email;
       popupText.append(' ', link, '.');
     }
     popupButton.textContent = buttonText;
+    if (copyButton) {
+      copyButton.hidden = !offerCopy;
+      copyButton.textContent = 'Copy message';
+    }
     popup.showModal();
     popupButton.focus();
+  }
+
+  /* ---------- Sending ---------- */
+
+  // One id per message. If the visitor presses Send again (e.g. after an error), the database
+  // recognises the same id and never saves the message twice. Editing the form starts a new message.
+  let submissionId = null;
+  form.addEventListener('input', () => { submissionId = null; });
+
+  function newSubmissionId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    const bytes = window.crypto.getRandomValues(new Uint8Array(16)); // older browsers
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  // Stops waiting after REQUEST_TIMEOUT_MS so one slow service can't hold up the other
+  function timeoutSignal() {
+    return typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(REQUEST_TIMEOUT_MS) : undefined;
+  }
+
+  // 1) Save in the dashboard database (through our Vercel function)
+  async function saveToDatabase(id) {
+    const response = await fetch(SAVE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        submissionId: id,
+        name: fields.name.value.trim(),
+        email: fields.email.value.trim(),
+        subject: fields.subject.value.trim(),
+        message: fields.message.value.trim(),
+        botcheck: form.elements.botcheck?.checked || false,
+      }),
+      signal: timeoutSignal(),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.error || `Save failed (${response.status})`);
+  }
+
+  // 2) Email through Web3Forms (same request as before the dashboard existed)
+  async function sendEmail() {
+    if (!SITE.web3formsAccessKey) throw new Error('Web3Forms access key is not set');
+    const data = new FormData(form);
+    data.append('access_key', SITE.web3formsAccessKey);
+    data.append('from_name', 'Portfolio contact form');
+    const response = await fetch(FORM_ENDPOINT, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: data,
+      signal: timeoutSignal(),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+      throw new Error(result.message || `Request failed (${response.status})`);
+    }
+  }
+
+  // Lets the dashboard show "Accepted by Web3Forms" or the email error next to the saved message
+  function reportEmailStatus(id, accepted, error) {
+    fetch(EMAIL_STATUS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submissionId: id, status: accepted ? 'accepted' : 'failed', error: accepted ? undefined : String(error || '') }),
+      keepalive: true, // finishes even if the visitor closes the page
+    }).catch(() => {}); // only bookkeeping: the visitor's message is already safe
   }
 
   form.addEventListener('submit', async (event) => {
@@ -251,46 +360,41 @@ function setupContactForm() {
       return;
     }
 
-    if (!isConnected) {
-      showPopup('error', 'Message not sent', 'The contact form isn\u2019t set up yet, so your message couldn\u2019t be delivered. Please email me directly at', { linkEmail: true });
-      return;
-    }
-
     const senderName = fields.name.value.trim();
     const senderEmail = fields.email.value.trim();
-
-    const data = new FormData(form);
-    data.append('access_key', SITE.web3formsAccessKey);
-    data.append('from_name', 'Portfolio contact form');
+    if (!submissionId) submissionId = newSubmissionId();
+    const id = submissionId;
 
     submitButton.disabled = true;
     submitLabel.textContent = 'Sending…';
 
-    try {
-      const response = await fetch(FORM_ENDPOINT, {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        body: data,
-      });
-      const result = await response.json().catch(() => ({}));
+    // Both at the same time; neither waits for or depends on the other
+    const [save, email] = await Promise.allSettled([saveToDatabase(id), sendEmail()]);
+    const saved = save.status === 'fulfilled';
+    const emailed = email.status === 'fulfilled';
 
-      if (!response.ok || result.success === false) {
-        throw new Error(result.message || `Request failed (${response.status})`);
-      }
+    // The exact reasons show in the browser console: press F12 > Console
+    if (!saved) console.error('Contact form: not saved in the dashboard:', save.reason?.message);
+    if (!emailed) console.error('Contact form: email not accepted by Web3Forms:', email.reason?.message);
+    if (saved) reportEmailStatus(id, emailed, email.reason?.message);
+
+    submitButton.disabled = false;
+    submitLabel.textContent = 'Send Message';
+
+    if (saved || emailed) {
+      // At least one way worked, so the message reached me
+      submissionId = null;
       form.reset();
       showPopup('success', 'Message sent!', `Thank you, ${senderName}. I’ve received your message and will get back to you at ${senderEmail} as soon as I can.`, { buttonText: 'Done' });
-    } catch (error) {
-      // The exact reason (e.g. "Invalid access key") shows in the browser console: press F12 > Console
-      console.error('Contact form error:', error.message);
-      const offline = !navigator.onLine;
-      const reason = offline
-        ? 'It looks like you’re offline. Check your internet connection and try again. Your message is still in the form.'
-        : 'Something went wrong while sending your message. Your message is still in the form, so please try again in a moment, or email me directly at';
-      showPopup('error', 'Message not sent', reason, { linkEmail: !offline, buttonText: 'Try again' });
-    } finally {
-      submitButton.disabled = false;
-      submitLabel.textContent = 'Send Message';
+      return;
     }
+
+    // Both failed: keep everything in the form and offer other ways to reach me
+    const offline = !navigator.onLine;
+    const reason = offline
+      ? 'It looks like you’re offline. Check your internet connection and try again. Your message is still in the form.'
+      : 'Something went wrong while sending your message. Your message is still in the form, so please try again in a moment, or email me directly at';
+    showPopup('error', 'Message not sent', reason, { linkEmail: !offline, offerCopy: true, buttonText: 'Try again' });
   });
 }
 

@@ -1,0 +1,3 @@
+# Local-only folders, not part of the website
+dev/
+supabase/
