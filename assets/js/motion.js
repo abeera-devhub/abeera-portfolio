@@ -2,7 +2,7 @@
    "Sculpted Light": depth, motion and micro-interactions.
    Pure progressive enhancement, no libraries. The contact form, gallery,
    mobile menu and active-nav logic all stay in main.js, untouched.
-   - Visitors who prefer reduced motion get the still page (only the star is drawn, standing still).
+   - Visitors who prefer reduced motion get the still page (the orbit is drawn once, standing still).
    - Pointer effects (tilt, spotlight, magnetic buttons) only run with a mouse or trackpad.
    - One shared requestAnimationFrame loop for everything that follows the scroll.
    ========================================================== */
@@ -18,41 +18,8 @@
   const header = document.querySelector('.site-header');
   const hero = document.getElementById('home');
 
-  buildStar();
   fitHeroGradient();
   setupNavPill();
-
-  /* ---------- 3D star: stacked copies of the logo star; the back layers are darker (the sides), the front one glossy ---------- */
-  function buildStar() {
-    const holder = document.querySelector('[data-star]');
-    if (!holder) return;
-    const layers = window.innerWidth < 640 ? 12 : 18;
-    const depth = window.innerWidth < 640 ? 1.2 : 1.6; // px between layers
-    const shape = 'M50 0C54 30 70 46 100 50 70 54 54 70 50 100 46 70 30 54 0 50 30 46 46 30 50 0Z';
-    let html = `<svg viewBox="0 0 100 100" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-      <path id="hero-star-shape" d="${shape}"/>
-      <linearGradient id="hero-star-face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset=".45" stop-color="#F472B6"/><stop offset="1" stop-color="#BE185D"/></linearGradient>
-      <radialGradient id="hero-star-shine" cx=".35" cy=".3" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    </defs></svg>`;
-    for (let i = 0; i < layers; i += 1) {
-      const t = i / (layers - 1);
-      const z = ((i - layers / 2) * depth).toFixed(2);
-      const front = i === layers - 1;
-      const side = `hsl(${(330 + t * 8).toFixed(0)} ${(62 + t * 10).toFixed(0)}% ${(26 + t * 14).toFixed(0)}%)`;
-      html += `<svg viewBox="0 0 100 100" style="transform:translateZ(${z}px)" focusable="false">${
-        front
-          ? '<use href="#hero-star-shape" fill="url(#hero-star-face)"/><use href="#hero-star-shape" fill="url(#hero-star-shine)"/>'
-          : `<use href="#hero-star-shape" fill="${side}"/>`
-      }</svg>`;
-    }
-    holder.innerHTML = html;
-
-    // Pause the sway while the hero is off screen
-    const star = holder.closest('.hero-star');
-    if (star && hero && 'IntersectionObserver' in window) {
-      new IntersectionObserver(([entry]) => star.classList.toggle('is-paused', !entry.isIntersecting)).observe(hero);
-    }
-  }
 
   /* ---------- Hero name: one continuous gradient across the separately animated words ---------- */
   function fitHeroGradient() {
@@ -230,22 +197,126 @@
   updateStacking();
   frame();
 
-  /* ---------- Pointer effects (mouse and trackpad only) ---------- */
-  // Portrait stage: tilts up to about 6 degrees towards the pointer
+  /* ---------- Small spring for pointer-driven motion: eases in, overshoots a little, settles ---------- */
+  function spring(onUpdate, { stiffness = 170, damping = 18 } = {}) {
+    let value = [0, 0], velocity = [0, 0], target = [0, 0], raf = 0, last = 0;
+    const tick = (now) => {
+      const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+      last = now;
+      let moving = false;
+      for (let k = 0; k < 2; k += 1) {
+        velocity[k] += ((target[k] - value[k]) * stiffness - velocity[k] * damping) * dt;
+        value[k] += velocity[k] * dt;
+        if (Math.abs(target[k] - value[k]) > 0.01 || Math.abs(velocity[k]) > 0.01) moving = true;
+      }
+      if (!moving) value = target.slice();
+      onUpdate(value[0], value[1]);
+      raf = moving ? requestAnimationFrame(tick) : 0;
+    };
+    return (x, y) => {
+      target = [x, y];
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    };
+  }
+
+  /* ---------- Hero: depth tilt, light over the photo, orbiting skill chips ---------- */
   const stage = document.querySelector('.hero-stage-inner');
+  const light = document.querySelector('.photo-light');
+  const orbit = document.querySelector('.orbit');
   if (hero && stage) {
+    // Tilt: up to 8 degrees toward the pointer, on a spring
+    const tilt = spring((ry, rx) => {
+      stage.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    }, { stiffness: 60, damping: 13 });
+    const glare = spring((gx, gy) => {
+      light?.style.setProperty('--gx', `${gx.toFixed(1)}%`);
+      light?.style.setProperty('--gy', `${gy.toFixed(1)}%`);
+    }, { stiffness: 90, damping: 16 });
+
+    let lastSweep = 0;
+    const sweep = () => {
+      if (!light || reduced()) return;
+      const now = performance.now();
+      if (now - lastSweep < 3500) return;
+      lastSweep = now;
+      light.classList.remove('is-sweeping');
+      void light.offsetWidth; // restart the animation
+      light.classList.add('is-sweeping');
+    };
+    light?.addEventListener('animationend', () => light.classList.remove('is-sweeping'));
+    if (!reduced()) window.setTimeout(sweep, 1400); // once after the entrance
+
+    hero.addEventListener('pointerenter', () => { if (fine()) { sweep(); light?.style.setProperty('--glare', '1'); } });
     hero.addEventListener('pointermove', (event) => {
       if (!fine()) return;
       const rect = stage.getBoundingClientRect();
       const dx = (event.clientX - (rect.left + rect.width / 2)) / window.innerWidth;
       const dy = (event.clientY - (rect.top + rect.height / 2)) / window.innerHeight;
-      stage.style.setProperty('--ry', `${clamp(dx * 12, -6, 6).toFixed(2)}deg`);
-      stage.style.setProperty('--rx', `${clamp(-dy * 10, -5, 5).toFixed(2)}deg`);
+      tilt(clamp(dx * 16, -8, 8), clamp(-dy * 12, -6, 6));
+      glare(clamp(((event.clientX - rect.left) / rect.width) * 100, -20, 120), clamp(((event.clientY - rect.top) / rect.height) * 100, -20, 120));
     });
     hero.addEventListener('pointerleave', () => {
-      stage.style.setProperty('--ry', '0deg');
-      stage.style.setProperty('--rx', '0deg');
+      tilt(0, 0);
+      light?.style.setProperty('--glare', '0');
     });
+  }
+
+  if (orbit && stage) {
+    const chips = [...orbit.querySelectorAll('.orbit-chip')];
+    const TAU = Math.PI * 2;
+    const TILT = (74 * Math.PI) / 180; // matches .orbit-ring rotateX(74deg)
+    const ROLL = (-8 * Math.PI) / 180; // matches rotateZ(-8deg)
+    const PERIOD = 32; // seconds per turn
+    let radius = 0, angle = 0.5, last = 0, raf = 0, visible = true, start = 0;
+    const easeOutBack = (t) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
+
+    const measure = () => {
+      // Keep the ring (and the chips riding on it) inside the screen on both sides
+      const rect = stage.getBoundingClientRect();
+      const centre = rect.left + rect.width / 2;
+      radius = Math.max(120, Math.min(stage.offsetWidth * 0.64, centre - 46, window.innerWidth - centre - 46));
+      orbit.style.setProperty('--R', `${radius.toFixed(1)}px`);
+    };
+    const place = (time) => {
+      chips.forEach((chip, i) => {
+        const a = angle + (i * TAU) / chips.length;
+        const px = radius * Math.cos(a), py = radius * Math.sin(a);
+        const y1 = py * Math.cos(TILT), z = py * Math.sin(TILT);
+        const x = px * Math.cos(ROLL) - y1 * Math.sin(ROLL);
+        const y = px * Math.sin(ROLL) + y1 * Math.cos(ROLL);
+        const front = (Math.sin(a) + 1) / 2; // 0 = far side, 1 = nearest
+        // Entrance: chips pop in one after another, with a little overshoot
+        const enter = reduced() ? 1 : easeOutBack(clamp((time - start - i * 90) / 650));
+        chip.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%, -50%) scale(${Math.max(0, enter).toFixed(3)})`;
+        chip.style.opacity = ((0.5 + front * 0.5) * clamp(enter)).toFixed(3);
+      });
+    };
+    const loop = (now) => {
+      raf = 0;
+      if (!visible) return;
+      angle += (Math.min(50, now - last) / 1000) * (TAU / PERIOD);
+      last = now;
+      place(now);
+      raf = requestAnimationFrame(loop);
+    };
+    const run = () => {
+      if (reduced() || raf || !visible) return;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    };
+
+    measure();
+    window.addEventListener('resize', () => { measure(); if (reduced()) place(0); });
+    start = performance.now() + (reduced() ? 0 : 900); // after the photo has settled
+    place(performance.now());
+    orbit.classList.add('is-live');
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) run();
+      }).observe(hero);
+    }
+    run();
   }
 
   // Project screenshots: tilt up to 5 degrees with a soft light sheen
@@ -266,27 +337,58 @@
     });
   });
 
-  // Skill cards: spotlight follows the pointer
-  document.querySelectorAll('.skill-card').forEach((card) => {
-    card.addEventListener('pointermove', (event) => {
+  // Skills: the pointer lights the card edges across the grid, and the icon tiles turn to face it
+  const skillCards = [...document.querySelectorAll('.skill-card')];
+  const skillGrid = skillCards[0]?.parentElement;
+  if (skillGrid) {
+    const icons = skillCards.map((card) => card.querySelector('.skill-icon'));
+    let pending = null, raf = 0;
+    const update = () => {
+      raf = 0;
+      if (!pending) return;
+      const { clientX: px, clientY: py } = pending;
+      const cardRects = skillCards.map((card) => card.getBoundingClientRect()); // read everything first…
+      const iconRects = icons.map((icon) => icon?.getBoundingClientRect());
+      skillCards.forEach((card, i) => { // …then write
+        card.style.setProperty('--mx', `${(px - cardRects[i].left).toFixed(0)}px`);
+        card.style.setProperty('--my', `${(py - cardRects[i].top).toFixed(0)}px`);
+        const r = iconRects[i];
+        if (!r) return;
+        const dx = px - (r.left + r.width / 2), dy = py - (r.top + r.height / 2);
+        icons[i].style.setProperty('--iy', `${clamp(dx / 9, -26, 26).toFixed(1)}deg`);
+        icons[i].style.setProperty('--ix', `${clamp(-dy / 9, -26, 26).toFixed(1)}deg`);
+      });
+    };
+    skillGrid.addEventListener('pointermove', (event) => {
       if (!fine()) return;
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${(event.clientX - rect.left).toFixed(0)}px`);
-      card.style.setProperty('--my', `${(event.clientY - rect.top).toFixed(0)}px`);
+      pending = event;
+      skillGrid.classList.add('skills-lit');
+      if (!raf) raf = requestAnimationFrame(update);
     });
-  });
+    skillGrid.addEventListener('pointerleave', () => {
+      pending = null;
+      skillGrid.classList.remove('skills-lit');
+      icons.forEach((icon) => { icon?.style.removeProperty('--ix'); icon?.style.removeProperty('--iy'); });
+    });
+  }
 
-  // Magnetic buttons: drift at most 6px towards the pointer; the berry button also gets a soft light
+  // Magnetic buttons: drift up to 8px toward the pointer on a spring; the label follows a little further
+  // (secondary action) and both spring back with a small overshoot when the pointer leaves
   document.querySelectorAll('[data-magnetic]').forEach((button) => {
+    const label = button.querySelector('.btn-label');
+    const pull = spring((x, y) => {
+      button.style.translate = x || y ? `${x.toFixed(2)}px ${y.toFixed(2)}px` : '';
+      if (label) label.style.translate = x || y ? `${(x * 0.4).toFixed(2)}px ${(y * 0.4).toFixed(2)}px` : '';
+    }, { stiffness: 220, damping: 15 });
     button.addEventListener('pointermove', (event) => {
       if (!fine()) return;
       const rect = button.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
-      button.style.translate = `${((x / rect.width - 0.5) * 12).toFixed(1)}px ${((y / rect.height - 0.5) * 8).toFixed(1)}px`;
+      pull((x / rect.width - 0.5) * 16, (y / rect.height - 0.5) * 10);
       button.style.setProperty('--bx', `${x.toFixed(0)}px`);
       button.style.setProperty('--by', `${y.toFixed(0)}px`);
     });
-    button.addEventListener('pointerleave', () => { button.style.translate = ''; });
+    button.addEventListener('pointerleave', () => pull(0, 0));
   });
 })();

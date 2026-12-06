@@ -90,7 +90,7 @@
     </nav>
 
     <div class="flex items-center gap-3">
-      <a data-magnetic class="hidden sm:inline-flex items-center justify-center h-11 px-6 rounded-full bg-charcoal-900 text-cream-50 text-sm font-bold uppercase tracking-wider hover:bg-berry-700 active:scale-95 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5" href="#contact">Let's Connect</a>
+      <a data-magnetic class="hidden sm:inline-flex items-center justify-center h-11 px-6 rounded-full bg-charcoal-900 text-cream-50 text-sm font-bold uppercase tracking-wider hover:bg-berry-700 active:scale-95 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5" href="#contact"><span class="btn-label">Let's Connect</span></a>
       <!-- GitHub (URL is set in assets/js/main.js) -->
       <a class="w-11 h-11 rounded-full bg-sun-200 hover:bg-sun-300 active:scale-95 flex items-center justify-center text-charcoal-900 transition-all" data-link="github" href="https://github.com/abeera-devhub" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile (opens in a new tab)">
         <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -142,25 +142,35 @@
           </p>
           <p class="mt-6 text-body-lg text-neutral-700">I build responsive, user-friendly websites and web applications, from clean front-end interfaces to the back-end logic and databases behind them, backed by a strong software engineering foundation.</p>
           <div class="hero-in mt-8 flex flex-wrap items-center gap-4" style="--d:.55s">
-            <a data-magnetic class="btn-glow inline-flex items-center justify-center gap-2 min-h-[3.25rem] px-8 rounded-full bg-berry-700 hover:bg-berry-800 active:scale-[0.97] text-white font-bold text-sm tracking-wider uppercase shadow-lg shadow-berry-700/25 hover:-translate-y-0.5 transition-all" href="#projects">Explore My Work <span class="btn-arrow-r" aria-hidden="true">→</span></a>
-            <a data-magnetic class="btn-sweep inline-flex items-center justify-center min-h-[3.25rem] px-8 rounded-full bg-sun-200 active:scale-[0.97] text-charcoal-900 font-bold text-sm tracking-wider uppercase hover:-translate-y-0.5 transition-all shadow-sm" href="#contact">Get in Touch</a>
+            <a data-magnetic class="btn-glow inline-flex items-center justify-center gap-2 min-h-[3.25rem] px-8 rounded-full bg-berry-700 hover:bg-berry-800 active:scale-[0.97] text-white font-bold text-sm tracking-wider uppercase shadow-lg shadow-berry-700/25 hover:-translate-y-0.5 transition-all" href="#projects"><span class="btn-label">Explore My Work <span class="btn-arrow-r" aria-hidden="true">→</span></span></a>
+            <a data-magnetic class="btn-sweep inline-flex items-center justify-center min-h-[3.25rem] px-8 rounded-full bg-sun-200 active:scale-[0.97] text-charcoal-900 font-bold text-sm tracking-wider uppercase hover:-translate-y-0.5 transition-all shadow-sm" href="#contact"><span class="btn-label">Get in Touch</span></a>
           </div>
         </div>
 
         <!-- Right: arched portrait with highlights (photo top lines up with the main heading) -->
         <div class="hero-stage relative flex justify-center">
           <div class="hero-stage-inner relative w-full max-w-[19rem] sm:max-w-[22rem] lg:max-w-[23rem]">
-            <!-- 3D brand star (decoration): its layers are built by assets/js/motion.js -->
-            <div class="hero-star" aria-hidden="true"><div class="hero-star-float"><div class="hero-star-spin" data-star></div></div></div>
             <div class="arch-frame p-3 bg-gradient-to-b from-sun-300 via-pink-200 to-amber-100 shadow-2xl">
               <div class="arch-frame overflow-hidden bg-cream-200 relative aspect-[4/5] border-4 border-white">
                 <!-- PHOTO: assets/images/abeera.jpg (4:5 ratio) -->
                 <img class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-700" src="assets/images/abeera.jpg" alt="Portrait of Abeera" width="896" height="1120" fetchpriority="high" decoding="async">
+                <!-- Soft light that follows the pointer and sweeps across the photo (decoration) -->
+                <span class="photo-light" aria-hidden="true"></span>
               </div>
             </div>
             <!-- Highlights (decoration: the same facts are written in the text) -->
             <div class="hero-tag hero-tag-top absolute bg-berry-700 text-white" aria-hidden="true"><span>✶</span> Front-end &amp; Full-stack Development</div>
             <div class="hero-tag hero-tag-bottom absolute bg-cream-100 text-berry-700 border border-berry-600/20" aria-hidden="true"><span class="pulse-dot"></span> Open to Internship Opportunities</div>
+            <!-- Orbit (decoration; the same skills are listed in the Skills section): chips circle the photo in 3D, placed by assets/js/motion.js -->
+            <div class="orbit" aria-hidden="true">
+              <span class="orbit-ring"></span>
+              <span class="orbit-chip">HTML5</span>
+              <span class="orbit-chip">CSS3</span>
+              <span class="orbit-chip">JavaScript</span>
+              <span class="orbit-chip">Node.js</span>
+              <span class="orbit-chip">SQL</span>
+              <span class="orbit-chip">Python</span>
+            </div>
           </div>
         </div>
       </div>

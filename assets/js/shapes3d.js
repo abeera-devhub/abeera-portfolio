@@ -32,17 +32,15 @@
         { mesh: 'sphere', color: C.berryDeep, x: 0.78, y: -0.66, s: 0.045, z: 0.35, rot: [0, 0, 0], spin: [0, 0.2] },
       ],
       mid: [
-        { mesh: 'torus', color: C.berry, x: 0.97, y: -0.22, s: 0.09, z: 1.0, rot: [0.9, 0.3, 0.2], spin: [0.12, 0.2] },
+        { mesh: 'torus', color: C.berry, x: 0.95, y: -0.86, s: 0.09, z: 1.0, rot: [0.9, 0.3, 0.2], spin: [0.12, 0.2] },
         { mesh: 'sphere', color: C.sun, x: -0.95, y: -0.72, s: 0.06, z: 0.7, rot: [0, 0, 0], spin: [0, 0.15] },
       ],
       tablet: [
-        { mesh: 'torus', color: C.berry, x: 0.74, y: -0.28, s: 0.16, z: 1.0, rot: [0.9, 0.3, 0.2], spin: [0.12, 0.2] },
-        { mesh: 'sphere', color: C.sun, x: -0.72, y: -0.7, s: 0.1, z: 0.7, rot: [0, 0, 0], spin: [0, 0.15] },
-        { mesh: 'capsule', color: C.pink, x: 0.8, y: 0.72, s: 0.07, z: 0.5, rot: [0.2, 0, 0.9], spin: [0.18, 0.1] },
+        { mesh: 'torus', color: C.berry, x: 0.8, y: 0.8, s: 0.14, z: 1.0, rot: [0.9, 0.3, 0.2], spin: [0.12, 0.2] },
+        { mesh: 'sphere', color: C.sun, x: -0.86, y: -0.92, s: 0.08, z: 0.7, rot: [0, 0, 0], spin: [0, 0.15] },
       ],
       narrow: [
-        { mesh: 'torus', color: C.berry, x: 0.95, y: -0.3, s: 0.2, z: 1.0, rot: [0.9, 0.3, 0.2], spin: [0.12, 0.2] },
-        { mesh: 'sphere', color: C.sun, x: -0.97, y: -0.78, s: 0.12, z: 0.7, rot: [0, 0, 0], spin: [0, 0.15] },
+        { mesh: 'torus', color: C.berry, x: 0.84, y: 0.9, s: 0.15, z: 1.0, rot: [0.9, 0.3, 0.2], spin: [0.12, 0.2] },
       ],
     },
     contact: {
