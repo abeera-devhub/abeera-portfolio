@@ -63,7 +63,7 @@ function setupMobileMenu() {
     toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-label', 'Close menu');
     document.documentElement.style.overflow = 'hidden'; // stop the page scrolling behind the menu
-    menu.querySelector('a')?.focus();
+    menu.querySelector('a')?.focus({ preventScroll: true });
   }
 
   function closeMenu({ returnFocus = false } = {}) {
@@ -72,7 +72,8 @@ function setupMobileMenu() {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Open menu');
     document.documentElement.style.overflow = '';
-    if (returnFocus) toggle.focus();
+    // preventScroll: without it the browser scrolls the page up to the sticky header's button
+    if (returnFocus) toggle.focus({ preventScroll: true });
   }
 
   toggle.addEventListener('click', () => {
