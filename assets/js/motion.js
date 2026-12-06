@@ -205,7 +205,8 @@
       const amount = clamp((vh * 0.88 - top) / (vh * 0.5));
       const count = el.litWords.length;
       el.litWords.forEach((word, i) => {
-        word.style.setProperty('--o', (0.22 + clamp(amount * count - i) * 0.78).toFixed(3));
+        // starts at 0.65 so even unlit words keep WCAG AA contrast (4.5:1) on the cream background
+        word.style.setProperty('--o', (0.65 + clamp(amount * count - i) * 0.35).toFixed(3));
       });
     });
 
